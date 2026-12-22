@@ -4,6 +4,8 @@ import hashlib
 import math
 import re
 
+from moviola.answer import AnswerDraft
+
 DIM = 384
 
 
@@ -25,3 +27,24 @@ class FakeEmbedder:
 
     def query(self, text: str) -> list[float]:
         return _vector(text)
+
+
+class FakeLLM:
+    """Returns a fixed draft and records every prompt it was given."""
+
+    def __init__(self, answer: str = "Risposta.", citations: list[str] | None = None) -> None:
+        self.answer = answer
+        self.citations = citations or []
+        self.prompts: list[str] = []
+
+    def complete(self, system: str, prompt: str) -> "AnswerDraft":
+        self.prompts.append(prompt)
+        return AnswerDraft(answer=self.answer, citations=self.citations)
+
+
+class FailingLLM:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def complete(self, system: str, prompt: str) -> "AnswerDraft":
+        raise self.error
