@@ -78,3 +78,54 @@ def test_metadata_dates_become_json_safe_strings() -> None:
     )
 
     assert doc.metadata["visto"] == "2026-12-22"
+
+
+SCENE_WITH_SHOTS = """---
+id: wagner-test
+tipo: scena
+film: Apocalypse Now
+regista: Francis Ford Coppola
+anno: 1979
+shot:
+  - n: 1
+    descrizione: "L'attacco degli elicotteri sulla musica di Wagner"
+    scala: campo lunghissimo
+    movimenti: [carrello, panoramica]
+    provenienza: {tipo: fonte, riferimento: "x"}
+  - n: 2
+    descrizione: "Kilgore sulla spiaggia"
+    composizione: "figura al centro, fumo dietro"
+    provenienza: {tipo: fonte, riferimento: "x"}
+---
+
+## Cosa succede
+L'assalto al villaggio.
+"""
+
+
+def test_scene_shots_become_an_extra_searchable_chunk() -> None:
+    doc = parse_document(SCENE_WITH_SHOTS, "scene/wagner-test.md")
+
+    shots = doc.chunks[-1]
+    assert [c.section for c in doc.chunks] == ["Cosa succede", "Inquadrature"]
+    assert shots.text.splitlines() == [
+        "1. L'attacco degli elicotteri sulla musica di Wagner"
+        " (scala: campo lunghissimo; movimenti: carrello, panoramica)",
+        "2. Kilgore sulla spiaggia (composizione: figura al centro, fumo dietro)",
+    ]
+    assert shots.embedding_text.startswith(
+        "Apocalypse Now (Francis Ford Coppola, 1979) — Inquadrature\n"
+    )
+
+
+def test_shot_provenance_is_not_embedded() -> None:
+    doc = parse_document(SCENE_WITH_SHOTS, "scene/wagner-test.md")
+
+    assert "riferimento" not in doc.chunks[-1].text
+    assert "fonte" not in doc.chunks[-1].text
+
+
+def test_content_hash_includes_parser_version() -> None:
+    from moviola.corpus import PARSER_VERSION, content_hash
+
+    assert content_hash("abc") != content_hash("abc", version=PARSER_VERSION + 1)

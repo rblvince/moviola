@@ -16,6 +16,25 @@ _FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n?(.*)$", re.DOTALL)
 _ID = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _SECTION = re.compile(r"^## ", re.MULTILINE)
 
+# Bump when parsing changes what is stored, so the next ingest rewrites every document.
+PARSER_VERSION = 2
+SHOTS_SECTION = "Inquadrature"
+# Shot fields worth searching, in display order; provenance stays out of the vectors.
+_SHOT_FIELDS = (
+    "scala",
+    "angolo",
+    "relazione",
+    "movimenti",
+    "obiettivo",
+    "fuoco",
+    "composizione",
+    "luce_chiave",
+    "luce_qualita",
+    "luce_direzione",
+    "colore",
+    "suono",
+)
+
 
 class CorpusError(ValueError):
     """A corpus file is malformed; the message names the file."""
@@ -44,6 +63,39 @@ def _context(meta: dict[str, object], kind: Kind) -> str:
     if kind == "regola":
         return f"Grammatica del cinema, {meta.get('elemento')}"
     return str(meta.get("regista"))
+
+
+def content_hash(text: str, version: int = PARSER_VERSION) -> str:
+    return hashlib.sha256(f"v{version}\n{text}".encode()).hexdigest()
+
+
+def _format_value(value: object) -> str:
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in cast(list[object], value))
+    return str(value)
+
+
+def _shot_line(shot: dict[str, object], position: int) -> str | None:
+    description = shot.get("descrizione")
+    if not isinstance(description, str) or not description.strip():
+        return None
+    details = "; ".join(
+        f"{field}: {_format_value(shot[field])}" for field in _SHOT_FIELDS if shot.get(field)
+    )
+    line = f"{shot.get('n', position)}. {description.strip()}"
+    return f"{line} ({details})" if details else line
+
+
+def _shots_text(meta: dict[str, object]) -> str:
+    shots = meta.get("shot")
+    if not isinstance(shots, list):
+        return ""
+    lines = [
+        _shot_line(cast(dict[str, object], shot), i)
+        for i, shot in enumerate(cast(list[object], shots), start=1)
+        if isinstance(shot, dict)
+    ]
+    return "\n".join(line for line in lines if line)
 
 
 def _parse_meta(raw: str, file: str) -> dict[str, object]:
@@ -87,16 +139,19 @@ def parse_document(text: str, file: str) -> Document:
     kind = cast(Kind, kind)
 
     context = _context(meta, kind)
+    sections = _split_sections(match.group(2), file)
+    shots = _shots_text(meta) if kind == "scena" else ""
+    if shots:
+        sections.append((SHOTS_SECTION, shots))
     chunks = tuple(
-        Chunk(section=s, text=t, embedding_text=f"{context} — {s}\n{t}")
-        for s, t in _split_sections(match.group(2), file)
+        Chunk(section=s, text=t, embedding_text=f"{context} — {s}\n{t}") for s, t in sections
     )
     return Document(
         id=doc_id,
         kind=kind,
         metadata=meta,
         text=normalized,
-        content_hash=hashlib.sha256(normalized.encode()).hexdigest(),
+        content_hash=content_hash(normalized),
         chunks=chunks,
     )
 
