@@ -8,12 +8,19 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi>=0.168.4",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.5",
+    "sqlalchemy>=2.1.10",
     "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
 moviola = "moviola:main"
+moviola-ingest = "moviola.ingest:main"
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
@@ -25,6 +32,7 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "types-pyyaml>=6.0.12.20261220",
 ]
 
 [tool.ruff]
@@ -40,3 +48,5 @@ typeCheckingMode = "strict"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["db: needs the Postgres test database"]
