@@ -70,3 +70,11 @@ def test_load_corpus_rejects_wrong_kind_for_folder(tmp_path: Path) -> None:
 
     with pytest.raises(CorpusError, match="scene/"):
         load_corpus(tmp_path)
+
+
+def test_metadata_dates_become_json_safe_strings() -> None:
+    doc = parse_document(
+        "---\nid: x\ntipo: regista\nregista: X\nvisto: 2026-12-22\n---\n## A\nb\n", "registi/x.md"
+    )
+
+    assert doc.metadata["visto"] == "2026-12-22"

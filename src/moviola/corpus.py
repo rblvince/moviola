@@ -1,6 +1,7 @@
 """Read the Cineteca markdown corpus: YAML frontmatter plus '## ' sections."""
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,7 +53,8 @@ def _parse_meta(raw: str, file: str) -> dict[str, object]:
         raise CorpusError(f"{file}: invalid YAML frontmatter ({exc})") from exc
     if not isinstance(meta, dict):
         raise CorpusError(f"{file}: frontmatter must be a mapping")
-    return cast(dict[str, object], meta)
+    # Round-trip through JSON so YAML dates become strings and the row fits JSONB.
+    return cast(dict[str, object], json.loads(json.dumps(meta, default=str)))
 
 
 def _split_sections(body: str, file: str) -> list[tuple[str, str]]:

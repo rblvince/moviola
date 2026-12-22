@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, delete, select
 from sqlalchemy.orm import Session
 
 from moviola.corpus import Document, load_corpus
+from moviola.embeddings import E5Embedder, Embedder
 from moviola.models import ChunkRow, DocumentRow
 from moviola.settings import Settings
 
@@ -55,6 +56,28 @@ def ingest(session: Session, documents: Sequence[Document]) -> IngestSummary:
     )
 
 
+EMBED_BATCH = 64
+
+
+def embed_missing(session: Session, embedder: Embedder, batch_size: int = EMBED_BATCH) -> int:
+    """Embed every chunk that has no vector yet; return how many were embedded."""
+    total = 0
+    while True:
+        chunks = session.scalars(
+            select(ChunkRow)
+            .where(ChunkRow.embedding.is_(None))
+            .order_by(ChunkRow.id)
+            .limit(batch_size)
+        ).all()
+        if not chunks:
+            return total
+        vectors = embedder.passages([c.embedding_text for c in chunks])
+        for chunk, vector in zip(chunks, vectors, strict=True):
+            chunk.embedding = vector
+        session.commit()
+        total += len(chunks)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Load a Cineteca corpus into Moviola.")
     parser.add_argument("corpus", type=Path, help="path to the corpus/ folder")
@@ -63,4 +86,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     engine = create_engine(Settings().database_url)
     with Session(engine) as session:
         summary = ingest(session, load_corpus(args.corpus))
-    print(f"written {summary.written}, removed {summary.removed}, unchanged {summary.unchanged}")
+        embedded = embed_missing(session, E5Embedder())
+    print(
+        f"written {summary.written}, removed {summary.removed}, "
+        f"unchanged {summary.unchanged}, embedded {embedded} chunks"
+    )

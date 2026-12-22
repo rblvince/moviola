@@ -14,3 +14,13 @@ uv run pytest
 uv run ruff check . && uv run pyright
 uv run moviola   # http://127.0.0.1:8000/health
 ```
+
+`moviola-ingest` loads the corpus and embeds every new chunk with
+`Xenova/multilingual-e5-small` (q8 ONNX via fastembed, 384 dimensions): the same model as
+Cineteca, so the vectors are comparable.
+
+## API
+
+- `GET /health`
+- `GET /search?q=<text>&k=5&kind=scena|regista|regola`: the closest chunk of each document,
+  best documents first, with cosine similarity.
