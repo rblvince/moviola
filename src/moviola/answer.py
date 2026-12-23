@@ -11,6 +11,7 @@ from moviola.embeddings import Embedder
 from moviola.search import SearchHit, search
 
 MAX_TOKENS = 4096
+MISSING_CREDENTIALS = "Could not resolve authentication method"
 NO_RESULTS = "Nel corpus non ho trovato nulla di pertinente a questa domanda."
 
 SYSTEM_PROMPT = """\
@@ -119,6 +120,11 @@ class AnthropicLLM:
             raise LLMFailedError("Claude returned an answer that could not be parsed") from exc
         except anthropic.AnthropicError as exc:
             raise LLMUnavailableError("Claude client is not configured") from exc
+        except TypeError as exc:
+            # The SDK raises TypeError, not an API error, when no credentials resolve.
+            if MISSING_CREDENTIALS not in str(exc):
+                raise
+            raise LLMUnavailableError("Claude credentials are missing or invalid") from exc
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             raise LLMFailedError(f"Claude stopped early ({response.stop_reason})")
         return response.parsed_output

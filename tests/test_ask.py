@@ -145,3 +145,31 @@ def test_anthropic_llm_rejects_a_truncated_answer() -> None:
 
     with pytest.raises(LLMFailedError):
         llm.complete("sys", "prompt")
+
+
+class _RaisingMessages:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def parse(self, **kwargs: Any) -> Any:
+        raise self.error
+
+
+def test_anthropic_llm_reports_missing_credentials_as_unavailable() -> None:
+    error = TypeError('"Could not resolve authentication method. Expected one of api_key, ..."')
+    llm = AnthropicLLM(
+        model="claude-haiku-5-5", client=SimpleNamespace(messages=_RaisingMessages(error))
+    )
+
+    with pytest.raises(LLMUnavailableError, match="credentials"):
+        llm.complete("sys", "prompt")
+
+
+def test_anthropic_llm_does_not_hide_other_type_errors() -> None:
+    llm = AnthropicLLM(
+        model="claude-haiku-5-5",
+        client=SimpleNamespace(messages=_RaisingMessages(TypeError("a real bug"))),
+    )
+
+    with pytest.raises(TypeError, match="a real bug"):
+        llm.complete("sys", "prompt")

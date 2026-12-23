@@ -14,5 +14,21 @@ services:
       interval: 2s
       retries: 15
 
+  api:
+    profiles: ["app"]   # opt-in: `docker compose --profile app up`
+    build: .
+    environment:
+      MOVIOLA_DATABASE_URL: postgresql+psycopg://moviola:moviola@db:5432/moviola
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ${MOVIOLA_CORPUS:-../cineteca/corpus}:/corpus:ro
+      - moviola-models:/home/app/.cache/fastembed
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   moviola-db:
+  moviola-models:
